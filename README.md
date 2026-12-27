@@ -33,3 +33,51 @@ pan-cat/
 ├── jobs/                 # Queued/tracked job state (empty in repo)
 ├── logs/                 # Application logs (empty in repo)
 └── temp/                 # Temporary working files (empty in repo)
+```
+
+---
+
+## Quick Start
+
+1. **Install dependencies:**
+   ```bash
+   pip install -e .
+   playwright install chromium
+   ```
+
+2. **Start the Web UI / API server:**
+   ```bash
+   uvicorn backend.main:app --reload
+   ```
+
+3. **Run the CLI:**
+   ```bash
+   pan-cat --help
+   ```
+
+---
+
+## Basic Workflow
+
+1. **Devices:** Add a firewall using its management address (e.g., `192.0.2.10`) and credentials.
+2. **Discovery:** Launch a session, navigate to the desired PAN-OS screen, extract elements, and select targets (with optional **Record Steps** for tabs/sub-views).
+3. **Targets:** Review saved target groups, verify green unique-match locators, and inspect reference thumbnails.
+4. **Collection Jobs:** Run the target group against a device and review captured screenshots and `manifest.json` outputs in `artifacts/runs/`.
+
+---
+
+## Running Tests
+
+```bash
+pytest
+```
+
+---
+
+## Packaging a Clean Release
+
+Use `package_release.sh` (local helper, excluded from releases) to generate a scrubbed ZIP archive with credentials, local device configs, logs, artifacts, and caches removed:
+
+```bash
+./package_release.sh v1.0
+```
