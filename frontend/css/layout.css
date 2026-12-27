@@ -1,0 +1,86 @@
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  line-height: 1.2;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.brand-emblem {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  opacity: 0.45;
+  filter: grayscale(1);
+  transition: filter 0.3s ease, opacity 0.3s ease;
+}
+
+.brand-emblem.ok {
+  opacity: 1;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ok) 80%, transparent));
+  animation: emblem-pulse 2.4s ease-in-out infinite;
+}
+
+.brand-emblem.err {
+  opacity: 0.45;
+  filter: grayscale(1) drop-shadow(0 0 4px color-mix(in srgb, var(--err) 60%, transparent));
+  animation: none;
+}
+
+@keyframes emblem-pulse {
+  0%, 100% {
+    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--ok) 50%, transparent));
+  }
+  50% {
+    filter: drop-shadow(0 0 12px color-mix(in srgb, var(--ok) 95%, transparent));
+  }
+}
+
+.brand-name {
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.03em;
+}
+
+.brand-sub {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.topnav {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.content {
+  flex: 1;
+  width: 100%;
+  padding: 1.25rem;
+}

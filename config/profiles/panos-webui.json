@@ -1,0 +1,35 @@
+{
+  "profile_id": "panos-webui",
+  "vendor": "paloalto",
+  "family": "panos",
+  "auth_method": "form",
+  "landing_path": "/php/login.php",
+  "timeouts": {
+    "connect_ms": 15000,
+    "login_ms": 20000,
+    "navigation_ms": 20000,
+    "readiness_ms": 15000
+  },
+  "selectors": {
+    "username": "input[name='user'], #user",
+    "password": "input[name='passwd'], #passwd",
+    "submit": "button[type='submit'], input[type='submit'], #submit",
+    "authenticated_markers": [
+      "#navbar",
+      ".pan-nav",
+      "frame[name='header']"
+    ],
+    "login_error_markers": [
+      ".login-error",
+      ".error-msg",
+      "[role='alert']"
+    ]
+  },
+  "navigation_map": {
+    "dashboard": "#/",
+    "policies_security": "#/policies/security",
+    "objects_addresses": "#/objects/addresses",
+    "network_interfaces": "#/network/interfaces",
+    "device_setup": "#/device/setup"
+  }
+}

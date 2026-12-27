@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PAN CAT — Discovery Workspace</title>
+    <link rel="stylesheet" href="/assets/css/discovery.css" />
+    <style>
+      .workflow-bar {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 1rem;
+        margin-top: 0.75rem;
+        padding: 0 0 0.5rem;
+      }
+      .workflow-group {
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(128, 128, 128, 0.25);
+        border-radius: 8px;
+        padding: 0.85rem 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.65rem;
+      }
+      .workflow-group h2 {
+        margin: 0;
+        font-size: 0.95rem;
+        font-weight: 600;
+      }
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+      .field label {
+        font-size: 0.82rem;
+        font-weight: 600;
+      }
+      .field-hint {
+        font-size: 0.75rem;
+        opacity: 0.75;
+        line-height: 1.3;
+      }
+      .inline-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: center;
+      }
+      .inline-row select,
+      .inline-row input {
+        flex: 1;
+        min-width: 0;
+      }
+      .panel-header {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        align-items: flex-end;
+        justify-content: space-between;
+      }
+      .filter-field {
+        flex: 1;
+        min-width: 240px;
+      }
+      .thumb-placeholder {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.72rem;
+        opacity: 0.72;
+        border: 1px dashed rgba(128, 128, 128, 0.4);
+        border-radius: 4px;
+        padding: 0.35rem;
+        text-align: center;
+      }
+      #statusText {
+        font-size: 0.85rem;
+        padding: 0.35rem 0.6rem;
+        border-radius: 6px;
+      }
+      .group-card {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        padding: 0.75rem 0.9rem;
+        margin-bottom: 0.6rem;
+        border: 1px solid rgba(128, 128, 128, 0.25);
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.04);
+      }
+      .group-card-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+      .group-delete-btn {
+        background: transparent;
+        border: 1px solid rgba(220, 80, 80, 0.45);
+        color: #f87171;
+        border-radius: 5px;
+        padding: 0.15rem 0.45rem;
+        font-size: 0.72rem;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+      .group-delete-btn:hover {
+        background: rgba(220, 80, 80, 0.18);
+      }
+      .group-card-title {
+        font-size: 0.92rem;
+        word-break: break-word;
+      }
+      .group-card-id {
+        font-size: 0.8rem;
+        opacity: 0.7;
+      }
+      .group-card-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 0.9rem;
+        font-size: 0.8rem;
+        opacity: 0.8;
+      }
+      .card-header-row {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        cursor: pointer;
+        user-select: none;
+        min-width: 0;
+      }
+      .card-header-row strong {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+      }
+      .collapse-btn {
+        background: transparent;
+        border: 1px solid rgba(128, 128, 128, 0.35);
+        border-radius: 4px;
+        width: 20px;
+        height: 20px;
+        line-height: 1;
+        padding: 0;
+        cursor: pointer;
+        color: inherit;
+        flex-shrink: 0;
+        font-size: 0.72rem;
+      }
+      .card.is-collapsed {
+        display: block;
+        min-height: 0;
+        height: auto;
+        padding: 0.25rem 0.6rem;
+        margin-bottom: 0.25rem;
+        opacity: 0.75;
+      }
+      .card.is-collapsed > div {
+        min-width: 0;
+        width: 100%;
+      }
+      .card.is-collapsed .card-header-row {
+        flex-wrap: nowrap;
+      }
+      .card.is-collapsed .badge {
+        flex-shrink: 0;
+        font-size: 0.7rem;
+        padding: 0.1rem 0.35rem;
+      }
+      .card.is-collapsed .thumb-col,
+      .card.is-collapsed .row-actions {
+        display: none;
+      }
+      .thumb-col img.thumb {
+        cursor: zoom-in;
+      }
+      .thumb-modal {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem;
+      }
+      .thumb-modal[hidden] {
+        display: none;
+      }
+      .thumb-modal-backdrop {
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.72);
+        backdrop-filter: blur(2px);
+      }
+      .thumb-modal-content {
+        position: relative;
+        z-index: 1;
+        max-width: min(92vw, 1000px);
+        max-height: 90vh;
+        background: #1e2229;
+        color: #f3f4f6;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 10px;
+        padding: 0.9rem 1rem 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.65rem;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      }
+      .thumb-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        font-size: 0.92rem;
+        font-weight: 600;
+      }
+      #thumbModalClose {
+        background: transparent;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        color: inherit;
+        border-radius: 6px;
+        width: 28px;
+        height: 28px;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+      .thumb-modal-stage {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: auto;
+        background: repeating-conic-gradient(#2c313c 0% 25%, #232730 0% 50%) 50% / 16px 16px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 6px;
+        padding: 0.75rem;
+      }
+      #thumbModalImg {
+        max-width: 100%;
+        max-height: 68vh;
+        object-fit: contain;
+        border-radius: 3px;
+      }
+      #thumbModalMeta {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.78rem;
+        opacity: 0.9;
+        word-break: break-all;
+      }
+
+      /* Self-contained Discovery workflow modals */
+      .disc-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.68);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+        backdrop-filter: blur(2px);
+      }
+      .disc-modal-backdrop[hidden] {
+        display: none !important;
+      }
+      .disc-modal-card {
+        width: min(460px, 92vw);
+        background: #1e293b;
+        color: #f8fafc;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        border-radius: 12px;
+        padding: 1.35rem 1.5rem;
+        box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+      }
+      .disc-modal-title {
+        margin: 0 0 0.45rem 0;
+        font-size: 1.1rem;
+        font-weight: 600;
+      }
+      .disc-modal-subtitle {
+        margin: 0 0 1rem 0;
+        font-size: 0.9rem;
+        line-height: 1.45;
+        color: #cbd5e1;
+      }
+      .disc-progress-track {
+        height: 8px;
+        width: 100%;
+        border-radius: 999px;
+        background: rgba(148, 163, 184, 0.25);
+        overflow: hidden;
+        margin-bottom: 0.85rem;
+      }
+      .disc-progress-bar {
+        height: 100%;
+        width: 40%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #3b82f6, #60a5fa);
+        animation: disc-slide 1.2s ease-in-out infinite;
+      }
+      @keyframes disc-slide {
+        0% { transform: translateX(-100%); }
+        100% { transform: translateX(350%); }
+      }
+      .disc-modal-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        font-size: 0.85rem;
+        color: #cbd5e1;
+      }
+      .disc-modal-actions {
+        display: flex;
+        gap: 0.6rem;
+        justify-content: flex-end;
+        margin-top: 1rem;
+        flex-wrap: wrap;
+      }
+      .disc-btn-primary {
+        background: #2563eb;
+        color: #ffffff;
+        border: 1px solid #2563eb;
+        border-radius: 6px;
+        padding: 0.45rem 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .disc-btn-primary:hover {
+        background: #1d4ed8;
+      }
+      .disc-btn-secondary {
+        background: transparent;
+        color: #f8fafc;
+        border: 1px solid rgba(148, 163, 184, 0.45);
+        border-radius: 6px;
+        padding: 0.45rem 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .disc-btn-secondary:hover {
+        background: rgba(148, 163, 184, 0.14);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar" style="flex-direction: column; align-items: stretch;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+        <h1 style="margin: 0;">PAN CAT Discovery</h1>
+        <span id="statusText">Ready</span>
+      </div>
+
+      <div class="workflow-bar">
+        <!-- Step 1: Connect -->
+        <div class="workflow-group">
+          <h2>1. Connect to Firewall Session</h2>
+          <div class="field">
+            <label for="deviceSelect">Target Device</label>
+            <select id="deviceSelect" aria-label="Select Device">
+              <option value="">Loading devices...</option>
+            </select>
+            <span class="field-hint">
+              Firewall to log into when launching a new browser window. Also auto-fills the Target Group and Model.
+            </span>
+          </div>
+          <div class="field">
+            <label for="sessionId">Active Browser Session</label>
+            <div class="inline-row">
+              <select id="sessionId" aria-label="Select Session">
+                <option value="">Loading sessions...</option>
+              </select>
+              <button id="refreshSessionsBtn" type="button" title="Refresh active sessions">Refresh</button>
+              <button id="closeSessionBtn" type="button" title="Close selected browser session">Close</button>
+              <button id="closeAllSessionsBtn" type="button" title="Close all open browser sessions and reset environment">Close All</button>
+            </div>
+            <span class="field-hint">
+              Attach to an already-open Playwright session instead of logging in again.
+            </span>
+          </div>
+          <div class="inline-row" style="justify-content: space-between; align-items: center;">
+            <label style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; font-weight: 600; cursor: pointer;">
+              <input id="includeThumbs" type="checkbox" checked />
+              Include thumbnails
+            </label>
+            <label for="maxElementsInput" style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; font-weight: 600;">
+              Max elements
+              <input
+                id="maxElementsInput"
+                type="number"
+                min="1"
+                max="500"
+                value="120"
+                style="width: 72px; padding: 0.25rem 0.4rem;"
+              />
+            </label>
+          </div>
+          <span class="field-hint">
+            Turn off thumbnails for faster extraction on heavy PAN-OS pages, or raise max elements (1–500) to scan further down the DOM.
+          </span>
+          <div id="browserActionBanner" hidden style="margin:0.65rem 0;padding:0.75rem 0.9rem;border-radius:6px;border:1px solid #f59e0b;border-left:4px solid #f59e0b;background:rgba(245,158,11,0.18);color:#fef3c7;font-size:0.86rem;line-height:1.45;">
+            <div style="font-weight:700;margin-bottom:0.2rem;">⚠ Browser waiting for you — <code id="browserActionSessionId" style="background:rgba(0,0,0,0.3);padding:0.1rem 0.35rem;border-radius:4px;"></code></div>
+            <div>Switch to the Playwright window, open your target page/tab, then click <strong>Extract Elements</strong>.</div>
+          </div>
+          <div class="inline-row">
+            <button id="startSessionBtn" type="button">Start Session</button>
+            <button id="recordStepsBtn" type="button">Record Steps</button>
+            <button id="extractBtn" type="button">Extract Elements</button>
+          </div>
+          <span id="recordedStepsHint" class="field-hint">0 navigation steps recorded</span>
+          <span class="field-hint">
+            Optional: click <strong>Record Steps</strong> before clicking tabs or menus that do not change the URL, click <strong>Stop Recording</strong> when you arrive, then click <strong>Extract Elements</strong>.
+          </span>
+        </div>
+
+        <!-- Step 2: Save -->
+        <div class="workflow-group">
+          <h2>2. Save Selected Targets to a Group</h2>
+          <div class="field">
+            <label for="groupId">Target Group Name</label>
+            <input id="groupId" type="text" placeholder="e.g. pa-5580-audit" />
+            <span class="field-hint">
+              Unique name for the set of checked UI elements. Audit Runs reuse this group later so you don't have to rediscover elements.
+            </span>
+          </div>
+          <div class="field">
+            <label for="familyInput">Device Model / Family</label>
+            <input id="familyInput" type="text" placeholder="e.g. PA-5580 (auto-filled)" />
+            <span class="field-hint">
+              Tags this group with a hardware model so identical firewalls can share the same discovered locators.
+            </span>
+          </div>
+          <div>
+            <button id="saveBtn" type="button">Save Selected to Group</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="panel">
+        <div class="panel-header">
+          <div class="field filter-field">
+            <label for="filterInput">Filter Extracted Elements</label>
+            <div class="inline-row">
+              <input id="filterInput" type="text" placeholder="Filter by text, role, or tag (e.g. button, security, policies)..." />
+              <button id="clearListBtn" type="button" title="Clear extracted list and selections" style="flex: 0 0 auto;">Clear List</button>
+            </div>
+            <label style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; cursor: pointer; margin-top: 0.25rem;">
+              <input id="hideMissingThumbs" type="checkbox" checked />
+              Hide elements without thumbnails
+            </label>
+            <span class="field-hint">
+              Searches the extracted list without clearing checkboxes you already selected. Use <strong>Highlight</strong> on any card to verify it in the live browser.
+            </span>
+          </div>
+        </div>
+        <ul id="candidateList" class="candidate-list"></ul>
+      </section>
+
+      <aside class="panel groups-panel">
+        <h2>Saved Target Groups</h2>
+        <p class="field-hint" style="margin-top: -0.25rem;">
+          Reusable element groups available for Audit Runs.
+        </p>
+        <div id="groupsList"></div>
+      </aside>
+    </main>
+
+    <div id="thumbModal" class="thumb-modal" hidden>
+      <div class="thumb-modal-backdrop" id="thumbModalBackdrop"></div>
+      <div class="thumb-modal-content" role="dialog" aria-modal="true" aria-labelledby="thumbModalTitle">
+        <div class="thumb-modal-header">
+          <span id="thumbModalTitle"></span>
+          <button id="thumbModalClose" type="button" title="Close (Esc)">✕</button>
+        </div>
+        <div class="thumb-modal-stage">
+          <img id="thumbModalImg" alt="Full-size element preview" />
+        </div>
+        <div id="thumbModalMeta" class="field-hint"></div>
+      </div>
+    </div>
+
+    <!-- Pop-up 1 & 3: Progress modal (Opening Session / Extracting Elements) -->
+    <div id="discovery-progress-backdrop" class="disc-modal-backdrop" hidden>
+      <div id="discovery-progress-modal" class="disc-modal-card" role="dialog" aria-modal="true" aria-labelledby="discovery-progress-title">
+        <h3 id="discovery-progress-title" class="disc-modal-title">Working with Browser Session…</h3>
+        <p id="discovery-progress-subtitle" class="disc-modal-subtitle">Please wait…</p>
+        <div class="disc-progress-track">
+          <div class="disc-progress-bar"></div>
+        </div>
+        <div class="disc-modal-footer">
+          <span id="discovery-progress-elapsed">Elapsed: 00:00</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pop-up 2: Session Ready confirmation modal -->
+    <div id="discovery-ready-backdrop" class="disc-modal-backdrop" hidden>
+      <div class="disc-modal-card" role="dialog" aria-modal="true" aria-labelledby="discovery-ready-title">
+        <h3 id="discovery-ready-title" class="disc-modal-title">Browser Session Ready</h3>
+        <p id="discovery-ready-subtitle" class="disc-modal-subtitle">
+          Session <code id="discovery-ready-session-id"></code> is open and authenticated.
+          Choose your next step:
+        </p>
+        <div class="disc-modal-actions">
+          <button id="discovery-ready-interact-btn" class="disc-btn-secondary" type="button">Keep Open &amp; Navigate</button>
+          <button id="discovery-ready-extract-btn" class="disc-btn-primary" type="button">Extract Elements</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="/assets/js/discovery.js?v=28"></script>
+  </body>
+</html>

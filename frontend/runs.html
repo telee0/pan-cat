@@ -1,0 +1,1202 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PAN CAT — Collection Jobs</title>
+    <link rel="stylesheet" href="/assets/css/main.css?v=2" />
+    <link rel="stylesheet" href="/assets/css/components.css?v=2" />
+    <link rel="stylesheet" href="/assets/css/run_verify.css?v=15" />
+    <style>
+      .run-progress-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 1100;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem;
+        background: rgba(0, 0, 0, 0.72);
+        backdrop-filter: blur(2px);
+      }
+      .run-progress-modal-backdrop[hidden] {
+        display: none;
+      }
+      .run-progress-modal {
+        width: min(92vw, 440px);
+        background: #1e2229;
+        color: #f3f4f6;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 10px;
+        padding: 1.25rem 1.4rem;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      .run-progress-title {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 600;
+      }
+      .run-progress-subtitle {
+        margin: 0;
+        font-size: 0.85rem;
+        opacity: 0.82;
+      }
+      .run-progress-track {
+        width: 100%;
+        height: 8px;
+        background: rgba(255, 255, 255, 0.12);
+        border-radius: 999px;
+        overflow: hidden;
+        position: relative;
+      }
+      .run-progress-bar {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 38%;
+        background: linear-gradient(90deg, #3b82f6, #60a5fa);
+        border-radius: 999px;
+        animation: run-progress-indeterminate 1.25s ease-in-out infinite;
+      }
+      .run-progress-modal.is-error .run-progress-bar {
+        animation: none;
+        width: 100%;
+        background: #ef4444;
+      }
+      @keyframes run-progress-indeterminate {
+        0% { left: -40%; }
+        100% { left: 100%; }
+      }
+      .run-progress-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        font-size: 0.82rem;
+        opacity: 0.9;
+      }
+      .verify-table-wrap .table[aria-label="Recent audit runs"] {
+        table-layout: fixed;
+        width: 100%;
+      }
+      .verify-table-wrap .table[aria-label="Recent audit runs"] th:nth-child(2),
+      .verify-table-wrap .table[aria-label="Recent audit runs"] td:nth-child(2) {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .verify-table-wrap .table[aria-label="Recent audit runs"] td:nth-child(2) code {
+        display: inline;
+        white-space: nowrap;
+      }
+      .verify-table-wrap .table[aria-label="Recent audit runs"] th:nth-child(7),
+      .verify-table-wrap .table[aria-label="Recent audit runs"] td:nth-child(7) {
+        white-space: nowrap;
+      }
+      .verify-alert-link {
+        margin-left: 0.5rem;
+        color: inherit;
+        font-weight: 600;
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="runs-layout">
+      <section id="start-run-panel" class="card runs-card" aria-live="polite">
+        <header class="runs-header">
+          <div>
+            <h2>Start Audit Run</h2>
+            <p id="start-run-meta" class="muted runs-meta">Select a device and saved target group to capture artifacts via POST /api/runs.</p>
+          </div>
+        </header>
+
+        <div class="start-run-grid">
+          <label class="start-run-field" for="run-device-select">
+            <span>Device</span>
+            <select id="run-device-select" aria-label="Device">
+              <option value="">Loading devices…</option>
+            </select>
+          </label>
+
+          <label class="start-run-field" for="run-group-select">
+            <span>Target Group</span>
+            <select id="run-group-select" aria-label="Target Group">
+              <option value="">Loading groups…</option>
+            </select>
+          </label>
+
+          <label class="start-run-field" for="run-session-select">
+            <span>Browser Session (optional)</span>
+            <select id="run-session-select" aria-label="Browser Session (optional)">
+              <option value="">Auto session</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="start-run-footer">
+          <label class="start-run-checkbox" for="run-continue-on-error">
+            <input id="run-continue-on-error" type="checkbox" checked />
+            <span>
+              <strong>Continue on error</strong>
+              <span class="muted"> — keep capturing remaining targets if one fails</span>
+            </span>
+          </label>
+
+          <button id="start-run-btn" class="btn" type="button">Start Run</button>
+        </div>
+
+        <div id="start-run-alert" class="verify-alert" hidden></div>
+      </section>
+
+      <section id="recent-runs-panel" class="card runs-card" aria-live="polite">
+        <header class="runs-header">
+          <div>
+            <h2>Recent Audit Runs</h2>
+            <p id="recent-runs-meta" class="muted runs-meta">Loading saved runs from /api/runs…</p>
+          </div>
+          <div class="runs-controls">
+            <button id="open-prune-drawer-btn" class="btn btn-secondary" type="button">Prune Runs</button>
+            <button id="refresh-runs-btn" class="btn" type="button">Refresh</button>
+          </div>
+        </header>
+
+        <div id="recent-runs-alert" class="verify-alert" hidden></div>
+
+        <div id="runs-bulk-bar" class="runs-bulk-bar" hidden>
+          <span id="runs-bulk-count"><strong>0</strong> run(s) selected</span>
+          <div class="runs-bulk-actions">
+            <button id="bulk-verify-btn" class="btn-sm btn-secondary" type="button">Inspect First</button>
+            <button id="bulk-purge-btn" class="btn-sm danger" type="button">Purge Selected</button>
+            <button id="bulk-prune-btn" class="btn-sm btn-secondary" type="button">Prune Runs…</button>
+            <button id="bulk-clear-btn" class="btn-sm btn-secondary" type="button">Clear</button>
+          </div>
+        </div>
+
+        <div class="verify-table-wrap">
+          <table class="table" aria-label="Recent audit runs">
+            <colgroup>
+              <col style="width: 4%;" />
+              <col style="width: 18%;" />
+              <col style="width: 11%;" />
+              <col style="width: 12%;" />
+              <col style="width: 9%;" />
+              <col style="width: 12%;" />
+              <col style="width: 19%;" />
+              <col style="width: 6%;" />
+              <col style="width: 10%;" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th class="runs-checkbox-col">
+                  <input id="runs-select-all" type="checkbox" aria-label="Select all audit runs" />
+                </th>
+                <th>Run ID</th>
+                <th>Device</th>
+                <th>Group</th>
+                <th>Status</th>
+                <th>Targets</th>
+                <th>Started</th>
+                <th>Duration</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="recent-runs-tbody">
+              <tr>
+                <td colspan="9" class="verify-empty">Loading runs…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="run-verification-panel" class="card runs-card" aria-live="polite">
+        <header class="runs-header">
+          <div>
+            <h2>Run Inspector &amp; Integrity Verification</h2>
+            <p id="verify-run-meta" class="muted runs-meta">Select a run ID to verify SHA-256 hashes and inspect artifacts.</p>
+          </div>
+          <div class="runs-controls">
+            <select id="verify-run-id-input" aria-label="Audit Run ID">
+              <option value="">No runs available</option>
+            </select>
+            <button id="verify-run-btn" class="btn" type="button">Verify Run</button>
+            <span id="verify-status-badge" class="pill verify-badge--idle">Idle</span>
+          </div>
+        </header>
+
+        <div id="verify-alert" class="verify-alert" hidden></div>
+        <div id="run-details-summary" class="run-details-grid" hidden></div>
+
+        <div class="verify-counts" aria-label="Verification summary counts">
+          <div class="verify-count-card">
+            <span class="verify-count-label">OK</span>
+            <strong id="count-ok" class="verify-count-value">0</strong>
+          </div>
+          <div class="verify-count-card">
+            <span class="verify-count-label">Missing</span>
+            <strong id="count-missing" class="verify-count-value">0</strong>
+          </div>
+          <div class="verify-count-card">
+            <span class="verify-count-label">Tampered</span>
+            <strong id="count-tampered" class="verify-count-value">0</strong>
+          </div>
+          <div class="verify-count-card">
+            <span class="verify-count-label">Hash Missing</span>
+            <strong id="count-hash-missing" class="verify-count-value">0</strong>
+          </div>
+          <div class="verify-count-card">
+            <span class="verify-count-label">Skipped</span>
+            <strong id="count-skipped" class="verify-count-value">0</strong>
+          </div>
+        </div>
+
+        <div class="verify-table-wrap">
+          <table class="table">
+            <colgroup>
+              <col style="width: 17%;" />
+              <col style="width: 23%;" />
+              <col style="width: 10%;" />
+              <col style="width: 17%;" />
+              <col style="width: 17%;" />
+              <col style="width: 16%;" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>Target</th>
+                <th>Artifact</th>
+                <th>Status</th>
+                <th>Expected SHA-256</th>
+                <th>Actual SHA-256</th>
+                <th>Detail</th>
+              </tr>
+            </thead>
+            <tbody id="verify-artifacts-tbody">
+              <tr>
+                <td colspan="6" class="verify-empty">No verification report loaded yet.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <details id="run-details-raw-wrap" class="run-details-raw" hidden>
+          <summary>View raw manifest JSON</summary>
+          <pre id="run-details-raw"></pre>
+        </details>
+      </section>
+    </main>
+
+    <div id="prune-backdrop" class="prune-backdrop" hidden></div>
+    <aside
+      id="prune-drawer"
+      class="prune-drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="prune-drawer-title"
+      hidden
+    >
+      <header class="prune-drawer-header">
+        <div>
+          <h2 id="prune-drawer-title">Prune Audit Runs</h2>
+          <p class="muted runs-meta">Preview matched runs with Dry Run before permanently deleting artifacts/runs/ directories.</p>
+        </div>
+        <button id="close-prune-drawer-btn" class="btn-sm btn-secondary" type="button">Close</button>
+      </header>
+
+      <div class="prune-form-grid">
+        <label class="prune-field">
+          Keep Latest N
+          <input id="prune-keep-last" type="number" min="0" value="10" />
+        </label>
+        <label class="prune-field">
+          Older Than (Days)
+          <input id="prune-older-than-days" type="number" min="0" placeholder="Optional" />
+        </label>
+        <label class="prune-field">
+          Status Filter
+          <select id="prune-status">
+            <option value="">Any status</option>
+            <option value="completed">completed</option>
+            <option value="failed">failed</option>
+            <option value="partial">partial</option>
+          </select>
+        </label>
+        <label class="prune-field" style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;">
+          <input id="prune-include-corrupt" type="checkbox" />
+          Include corrupt run directories
+        </label>
+      </div>
+
+      <div class="prune-actions">
+        <button id="prune-dry-run-btn" class="btn" type="button">Dry Run Preview</button>
+        <button id="prune-execute-btn" class="btn-sm danger" type="button" disabled>Delete Matched Runs</button>
+      </div>
+
+      <div id="prune-alert" class="verify-alert" hidden></div>
+      <div id="prune-corrupt-notice" class="verify-alert" hidden></div>
+      <p id="prune-meta" class="muted runs-meta">Run a Dry Run preview to see which directories would be deleted.</p>
+
+      <div class="verify-table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Run ID</th>
+              <th>Status</th>
+              <th>Started (UTC)</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody id="prune-results-tbody">
+            <tr>
+              <td colspan="4" class="verify-empty">No preview loaded yet.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </aside>
+
+    <div id="artifact-modal-backdrop" class="artifact-modal-backdrop" hidden>
+      <div class="artifact-modal" role="dialog" aria-modal="true" aria-labelledby="artifact-modal-title">
+        <header class="artifact-modal-header">
+          <h3 id="artifact-modal-title" class="artifact-modal-title">Artifact Preview</h3>
+          <div style="display:flex;align-items:center;gap:0.45rem;">
+            <a id="artifact-modal-open-link" class="btn-sm btn-secondary" href="#" target="_blank" rel="noopener noreferrer">Open Raw</a>
+            <button id="artifact-modal-close-btn" class="btn-sm btn-secondary" type="button">Close</button>
+          </div>
+        </header>
+        <div class="artifact-modal-body">
+          <img id="artifact-modal-img" class="artifact-modal-img" src="" alt="Artifact preview" />
+        </div>
+      </div>
+    </div>
+
+    <div id="run-progress-backdrop" class="run-progress-modal-backdrop" hidden>
+      <div id="run-progress-modal" class="run-progress-modal" role="dialog" aria-modal="true" aria-labelledby="run-progress-title">
+        <h3 id="run-progress-title" class="run-progress-title">Running Audit Job…</h3>
+        <p id="run-progress-subtitle" class="run-progress-subtitle">Launching browser and capturing targets…</p>
+        <div class="run-progress-track">
+          <div class="run-progress-bar"></div>
+        </div>
+        <div id="run-progress-error" class="verify-alert" hidden></div>
+        <div class="run-progress-footer">
+          <span id="run-progress-elapsed">Elapsed: 00:00</span>
+          <button id="run-progress-close-btn" class="btn-sm btn-secondary" type="button" hidden>Close</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module">
+      import {
+        initRunVerificationPanel,
+        renderVerificationReport,
+      } from "/assets/js/run_verify.js?v=8";
+
+      const LAST_RUN_STORAGE_KEY = "pan_cat_last_run_id";
+      const IMAGE_EXT_RE = /\.(png|jpe?g|webp|gif|bmp)$/i;
+
+      const runsMetaEl = document.getElementById("recent-runs-meta");
+      const runsAlertEl = document.getElementById("recent-runs-alert");
+      const runsTbody = document.getElementById("recent-runs-tbody");
+      const refreshBtn = document.getElementById("refresh-runs-btn");
+      const verifyInput = document.getElementById("verify-run-id-input");
+
+      const bulkBarEl = document.getElementById("runs-bulk-bar");
+      const bulkCountEl = document.getElementById("runs-bulk-count");
+      const selectAllCheckbox = document.getElementById("runs-select-all");
+      const bulkVerifyBtn = document.getElementById("bulk-verify-btn");
+      const bulkPurgeBtn = document.getElementById("bulk-purge-btn");
+      const bulkPruneBtn = document.getElementById("bulk-prune-btn");
+      const bulkClearBtn = document.getElementById("bulk-clear-btn");
+
+      const detailsSummaryEl = document.getElementById("run-details-summary");
+      const detailsRawWrap = document.getElementById("run-details-raw-wrap");
+      const detailsRawEl = document.getElementById("run-details-raw");
+
+      const openPruneBtn = document.getElementById("open-prune-drawer-btn");
+      const closePruneBtn = document.getElementById("close-prune-drawer-btn");
+      const backdropEl = document.getElementById("prune-backdrop");
+      const drawerEl = document.getElementById("prune-drawer");
+      const keepLastInput = document.getElementById("prune-keep-last");
+      const olderThanInput = document.getElementById("prune-older-than-days");
+      const statusFilterSelect = document.getElementById("prune-status");
+      const includeCorruptCheckbox = document.getElementById("prune-include-corrupt");
+      const corruptNoticeEl = document.getElementById("prune-corrupt-notice");
+      const dryRunBtn = document.getElementById("prune-dry-run-btn");
+      const executePruneBtn = document.getElementById("prune-execute-btn");
+      const pruneAlertEl = document.getElementById("prune-alert");
+      const pruneMetaEl = document.getElementById("prune-meta");
+      const pruneTbody = document.getElementById("prune-results-tbody");
+
+      const modalBackdrop = document.getElementById("artifact-modal-backdrop");
+      const modalTitle = document.getElementById("artifact-modal-title");
+      const modalImg = document.getElementById("artifact-modal-img");
+      const modalOpenLink = document.getElementById("artifact-modal-open-link");
+      const modalCloseBtn = document.getElementById("artifact-modal-close-btn");
+
+      const runProgressBackdrop = document.getElementById("run-progress-backdrop");
+      const runProgressModal = document.getElementById("run-progress-modal");
+      const runProgressTitle = document.getElementById("run-progress-title");
+      const runProgressSubtitle = document.getElementById("run-progress-subtitle");
+      const runProgressError = document.getElementById("run-progress-error");
+      const runProgressElapsed = document.getElementById("run-progress-elapsed");
+      const runProgressCloseBtn = document.getElementById("run-progress-close-btn");
+
+      const runDeviceSelect = document.getElementById("run-device-select");
+      const runGroupSelect = document.getElementById("run-group-select");
+      const runSessionSelect = document.getElementById("run-session-select");
+      const runContinueOnErrorCheckbox = document.getElementById("run-continue-on-error");
+      const startRunBtn = document.getElementById("start-run-btn");
+      const startRunMeta = document.getElementById("start-run-meta");
+      const startRunAlert = document.getElementById("start-run-alert");
+
+      const selectedRunIds = new Set();
+      let currentRuns = [];
+      let lastPreviewMatched = 0;
+      let runProgressTimer = null;
+      let runProgressStartedAt = 0;
+
+      function formatElapsed(seconds) {
+        const mins = String(Math.floor(seconds / 60)).padStart(2, "0");
+        const secs = String(seconds % 60).padStart(2, "0");
+        return `${mins}:${secs}`;
+      }
+
+      function showRunProgressModal(deviceId, groupId) {
+        runProgressModal.classList.remove("is-error");
+        runProgressTitle.textContent = "Running Audit Job…";
+        runProgressSubtitle.textContent = `Device: ${deviceId || "—"} · Group: ${groupId || "—"}`;
+        runProgressError.hidden = true;
+        runProgressError.replaceChildren();
+        runProgressCloseBtn.hidden = true;
+        runProgressElapsed.textContent = "Elapsed: 00:00";
+        runProgressBackdrop.hidden = false;
+
+        runProgressStartedAt = Date.now();
+        clearInterval(runProgressTimer);
+        runProgressTimer = setInterval(() => {
+          const secs = Math.floor((Date.now() - runProgressStartedAt) / 1000);
+          runProgressElapsed.textContent = `Elapsed: ${formatElapsed(secs)}`;
+        }, 1000);
+      }
+
+      function renderAlertMessage(container, message, isAuthRequired, deviceId) {
+        container.replaceChildren();
+        container.appendChild(document.createTextNode(message));
+        if (isAuthRequired) {
+          const link = document.createElement("a");
+          link.className = "verify-alert-link";
+          link.href = deviceId
+            ? `/discovery?device_id=${encodeURIComponent(deviceId)}`
+            : "/discovery";
+          link.textContent = "Open Discovery to log in";
+          container.appendChild(link);
+        }
+        container.hidden = false;
+      }
+
+      function showRunProgressError(message, { isAuthRequired = false, deviceId = "" } = {}) {
+        clearInterval(runProgressTimer);
+        runProgressModal.classList.add("is-error");
+        runProgressTitle.textContent = isAuthRequired ? "Login Required" : "Audit Job Failed";
+        renderAlertMessage(runProgressError, message || "Run failed.", isAuthRequired, deviceId);
+        runProgressCloseBtn.hidden = false;
+      }
+
+      function hideRunProgressModal() {
+        clearInterval(runProgressTimer);
+        runProgressBackdrop.hidden = true;
+      }
+
+      runProgressCloseBtn.addEventListener("click", hideRunProgressModal);
+
+      function openArtifactModal(filename, url) {
+        modalTitle.textContent = filename;
+        modalImg.src = url;
+        modalImg.alt = filename;
+        modalOpenLink.href = url;
+        modalBackdrop.hidden = false;
+      }
+
+      function closeArtifactModal() {
+        modalBackdrop.hidden = true;
+        modalImg.src = "";
+      }
+
+      modalCloseBtn.addEventListener("click", closeArtifactModal);
+      modalBackdrop.addEventListener("click", (event) => {
+        if (event.target === modalBackdrop) closeArtifactModal();
+      });
+
+      function decorateArtifactThumbnails(runId) {
+        const tbody = document.getElementById("verify-artifacts-tbody");
+        if (!tbody || !runId) return;
+
+        for (const tr of tbody.querySelectorAll("tr")) {
+          const tdArtifact = tr.children[1];
+          if (!tdArtifact) continue;
+
+          const rawText = (tdArtifact.textContent || "").trim();
+          const filename = rawText.split("/").pop();
+          if (!filename || !IMAGE_EXT_RE.test(filename)) continue;
+
+          const url = `/api/runs/${encodeURIComponent(runId)}/artifacts/${encodeURIComponent(filename)}`;
+
+          const wrap = document.createElement("div");
+          wrap.className = "artifact-cell";
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "artifact-thumb-btn";
+          btn.title = `Preview ${filename}`;
+          btn.setAttribute("aria-label", `Preview ${filename}`);
+
+          const img = document.createElement("img");
+          img.className = "artifact-thumb";
+          img.src = url;
+          img.alt = filename;
+          img.loading = "lazy";
+          btn.appendChild(img);
+          btn.addEventListener("click", () => openArtifactModal(filename, url));
+
+          const label = document.createElement("span");
+          label.className = "artifact-filename";
+          label.textContent = filename;
+          label.title = rawText;
+
+          wrap.append(btn, label);
+          tdArtifact.replaceChildren(wrap);
+        }
+      }
+
+      function setPruneDrawerOpen(isOpen) {
+        drawerEl.hidden = !isOpen;
+        backdropEl.hidden = !isOpen;
+      }
+
+      function syncBulkSelectionUI() {
+        const count = selectedRunIds.size;
+        const total = currentRuns.length;
+
+        bulkBarEl.hidden = count === 0;
+        bulkCountEl.innerHTML = `<strong>${count}</strong> run(s) selected`;
+
+        selectAllCheckbox.disabled = total === 0;
+        selectAllCheckbox.checked = total > 0 && count === total;
+        selectAllCheckbox.indeterminate = count > 0 && count < total;
+
+        if (bulkPurgeBtn) {
+          bulkPurgeBtn.disabled = count === 0;
+          bulkPurgeBtn.textContent = count > 0 ? `Purge Selected (${count})` : "Purge Selected";
+        }
+      }
+
+      function clearManifestMetadata() {
+        detailsSummaryEl.hidden = true;
+        detailsSummaryEl.replaceChildren();
+        detailsRawWrap.hidden = true;
+        detailsRawEl.textContent = "";
+      }
+
+      function formatRunDuration(run) {
+        const startMs = run?.started_at ? Date.parse(run.started_at) : NaN;
+        const endRaw = run?.finished_at || run?.completed_at;
+        const endMs = endRaw ? Date.parse(endRaw) : NaN;
+
+        if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) {
+          return run?.status === "running" || run?.status === "in_progress" ? "Running…" : "—";
+        }
+
+        const diffSec = Math.max(0, (endMs - startMs) / 1000);
+        if (diffSec < 10) return `${diffSec.toFixed(1)}s`;
+
+        const totalSec = Math.round(diffSec);
+        if (totalSec < 60) return `${totalSec}s`;
+
+        const mins = Math.floor(totalSec / 60);
+        const remSec = totalSec % 60;
+        if (mins < 60) return `${mins}m ${String(remSec).padStart(2, "0")}s`;
+
+        const hrs = Math.floor(mins / 60);
+        const remMin = mins % 60;
+        return `${hrs}h ${String(remMin).padStart(2, "0")}m`;
+      }
+
+      function formatRunStartedLocal(value) {
+        if (!value) return "—";
+        const ms = Date.parse(value);
+        if (!Number.isFinite(ms)) return String(value);
+        const d = new Date(ms);
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      async function loadManifestMetadata(runId) {
+        if (!runId) return;
+        try {
+          const res = await fetch(`/api/runs/${encodeURIComponent(runId)}`);
+          const payload = await res.json();
+          if (!res.ok || !payload.success) return;
+
+          const manifest = payload.data || {};
+          const stats = [
+            ["Run ID", manifest.run_id || runId],
+            ["Status", manifest.status || "unknown"],
+            ["Device", manifest.device_id || "—"],
+            ["Group", manifest.group_id || "—"],
+            ["Started", formatRunStartedLocal(manifest.started_at)],
+            ["Finished", formatRunStartedLocal(manifest.finished_at || manifest.completed_at)],
+            ["Duration", formatRunDuration(manifest)],
+          ];
+          detailsSummaryEl.replaceChildren();
+          for (const [label, value] of stats) {
+            const box = document.createElement("div");
+            box.className = "run-detail-stat";
+            const lbl = document.createElement("span");
+            lbl.className = "run-detail-label";
+            lbl.textContent = label;
+            const val = document.createElement("span");
+            val.className = "run-detail-value";
+            val.textContent = value;
+            box.append(lbl, val);
+            detailsSummaryEl.appendChild(box);
+          }
+          detailsSummaryEl.hidden = false;
+
+          detailsRawEl.textContent = JSON.stringify(manifest, null, 2);
+          detailsRawWrap.hidden = false;
+        } catch {
+          // non-fatal: verification table still renders
+        }
+      }
+
+      function clearVerificationPanel() {
+        document.getElementById("verify-run-meta").textContent = "Select a run ID to verify SHA-256 hashes and inspect artifacts.";
+        const badge = document.getElementById("verify-status-badge");
+        badge.className = "pill verify-badge--idle";
+        badge.textContent = "Idle";
+        document.getElementById("verify-alert").hidden = true;
+        document.getElementById("count-ok").textContent = "0";
+        document.getElementById("count-missing").textContent = "0";
+        document.getElementById("count-tampered").textContent = "0";
+        document.getElementById("count-hash-missing").textContent = "0";
+        document.getElementById("count-skipped").textContent = "0";
+        const tbody = document.getElementById("verify-artifacts-tbody");
+        tbody.innerHTML = '<tr><td colspan="6" class="verify-empty">No verification report loaded yet.</td></tr>';
+        clearManifestMetadata();
+      }
+
+      function syncVerifyRunSelect(runs, preferredRunId = null) {
+        const previous = preferredRunId || verifyInput.value;
+        verifyInput.replaceChildren();
+
+        if (!runs.length) {
+          const opt = document.createElement("option");
+          opt.value = "";
+          opt.textContent = "No runs available";
+          verifyInput.appendChild(opt);
+          verifyInput.value = "";
+          try {
+            localStorage.removeItem(LAST_RUN_STORAGE_KEY);
+          } catch {
+            // ignore storage errors
+          }
+          clearVerificationPanel();
+          return "";
+        }
+
+        for (const run of runs) {
+          const opt = document.createElement("option");
+          opt.value = run.run_id;
+          const labelParts = [run.run_id];
+          if (run.device_id) labelParts.push(run.device_id);
+          if (run.status) labelParts.push(run.status);
+          opt.textContent = labelParts.join(" · ");
+          verifyInput.appendChild(opt);
+        }
+
+        const exists = runs.some((r) => r.run_id === previous);
+        const selected = exists ? previous : runs[0].run_id;
+        verifyInput.value = selected;
+        return selected;
+      }
+
+      async function selectAndVerifyRun(runId, { updateUrl = true, scroll = false } = {}) {
+        if (!runId) return;
+        verifyInput.value = runId;
+
+        try {
+          localStorage.setItem(LAST_RUN_STORAGE_KEY, runId);
+        } catch {
+          // ignore storage errors
+        }
+        if (updateUrl) {
+          const url = new URL(window.location.href);
+          url.searchParams.set("run_id", runId);
+          window.history.replaceState({}, "", url.toString());
+        }
+
+        await Promise.all([
+          (async () => {
+            try {
+              const res = await fetch(`/api/runs/${encodeURIComponent(runId)}/verify`);
+              const payload = await res.json();
+              if (!res.ok || !payload.success) {
+                throw new Error(payload.error?.message || `HTTP ${res.status}`);
+              }
+              renderVerificationReport(payload.data, document);
+              decorateArtifactThumbnails(runId);
+            } catch (err) {
+              const alertEl = document.getElementById("verify-alert");
+              alertEl.hidden = false;
+              alertEl.textContent = `Verification failed: ${err.message}`;
+            }
+          })(),
+          loadManifestMetadata(runId),
+        ]);
+
+        if (scroll) {
+          document.getElementById("run-verification-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }
+
+      async function loadRecentRuns({ preferredRunId = null } = {}) {
+        runsAlertEl.hidden = true;
+        refreshBtn.disabled = true;
+        try {
+          const res = await fetch("/api/runs");
+          const payload = await res.json();
+          if (!res.ok || !payload.success) {
+            throw new Error(payload.error?.message || `HTTP ${res.status}`);
+          }
+          const runs = payload.data || [];
+          currentRuns = runs;
+          const validIds = new Set(runs.map((r) => r.run_id));
+          for (const id of [...selectedRunIds]) {
+            if (!validIds.has(id)) selectedRunIds.delete(id);
+          }
+          runsMetaEl.textContent = `${runs.length} audit run(s) recorded.`;
+
+          runsTbody.replaceChildren();
+          if (!runs.length) {
+            const tr = document.createElement("tr");
+            const td = document.createElement("td");
+            td.colSpan = 9;
+            td.className = "verify-empty";
+            td.textContent = "No audit runs recorded yet.";
+            tr.appendChild(td);
+            runsTbody.appendChild(tr);
+            syncVerifyRunSelect(runs, preferredRunId);
+            syncBulkSelectionUI();
+            return runs;
+          }
+
+          for (const run of runs) {
+            const tr = document.createElement("tr");
+
+            const tdCheck = document.createElement("td");
+            tdCheck.className = "runs-checkbox-col";
+            const cb = document.createElement("input");
+            cb.type = "checkbox";
+            cb.checked = selectedRunIds.has(run.run_id);
+            cb.setAttribute("aria-label", `Select run ${run.run_id}`);
+            cb.addEventListener("change", () => {
+              if (cb.checked) selectedRunIds.add(run.run_id);
+              else selectedRunIds.delete(run.run_id);
+              syncBulkSelectionUI();
+            });
+            tdCheck.appendChild(cb);
+
+            const tdId = document.createElement("td");
+            const code = document.createElement("code");
+            code.textContent = run.run_id;
+            code.title = run.run_id;
+            tdId.appendChild(code);
+
+            const tdDev = document.createElement("td");
+            tdDev.textContent = run.device_id || "—";
+
+            const tdGrp = document.createElement("td");
+            tdGrp.textContent = run.group_id || "—";
+
+            const tdStatus = document.createElement("td");
+            const badge = document.createElement("span");
+            badge.className =
+              "pill " +
+              (run.status === "completed"
+                ? "ok"
+                : run.status === "failed"
+                ? "err"
+                : "");
+            badge.textContent = run.status || "unknown";
+            tdStatus.appendChild(badge);
+
+            const tdTargets = document.createElement("td");
+            const total = run.total_targets ?? run.target_count ?? run.targets_total;
+            if (total !== undefined && total !== null) {
+              const captured = run.captured_count ?? 0;
+              const fallback = run.fallback_count ?? 0;
+              const failed = run.failed_count ?? 0;
+
+              const summarySpan = document.createElement("span");
+              summarySpan.textContent = `${captured}/${total}`;
+              tdTargets.appendChild(summarySpan);
+
+              if (fallback > 0) {
+                const fbPill = document.createElement("span");
+                fbPill.className = "pill";
+                fbPill.style.marginLeft = "0.35rem";
+                fbPill.textContent = `${fallback} fallback`;
+                tdTargets.appendChild(fbPill);
+              }
+              if (failed > 0) {
+                const failPill = document.createElement("span");
+                failPill.className = "pill err";
+                failPill.style.marginLeft = "0.35rem";
+                failPill.textContent = `${failed} failed`;
+                tdTargets.appendChild(failPill);
+              }
+            } else {
+              tdTargets.textContent = "—";
+            }
+
+            const tdStarted = document.createElement("td");
+            tdStarted.textContent = formatRunStartedLocal(run.started_at);
+
+            const tdDuration = document.createElement("td");
+            tdDuration.textContent = formatRunDuration(run);
+
+            const tdAction = document.createElement("td");
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn-sm";
+            btn.textContent = "Inspect";
+            btn.addEventListener("click", () =>
+              selectAndVerifyRun(run.run_id, { updateUrl: true, scroll: true })
+            );
+            tdAction.appendChild(btn);
+
+            tr.append(tdCheck, tdId, tdDev, tdGrp, tdStatus, tdTargets, tdStarted, tdDuration, tdAction);
+            runsTbody.appendChild(tr);
+          }
+
+          syncVerifyRunSelect(runs, preferredRunId);
+          syncBulkSelectionUI();
+          return runs;
+        } catch (err) {
+          runsAlertEl.hidden = false;
+          runsAlertEl.textContent = `Failed to load runs: ${err.message}`;
+          return [];
+        } finally {
+          refreshBtn.disabled = false;
+        }
+      }
+
+      async function submitPrune(dryRun) {
+        pruneAlertEl.hidden = true;
+        corruptNoticeEl.hidden = true;
+        corruptNoticeEl.textContent = "";
+        dryRunBtn.disabled = true;
+        executePruneBtn.disabled = true;
+        try {
+          const body = {
+            dry_run: dryRun,
+            keep_last: Number(keepLastInput.value || 0),
+            include_corrupt: Boolean(includeCorruptCheckbox?.checked),
+          };
+          if (olderThanInput.value !== "") {
+            body.older_than_days = Number(olderThanInput.value);
+          }
+          if (statusFilterSelect.value) {
+            body.status = statusFilterSelect.value;
+          }
+
+          const res = await fetch("/api/runs/prune", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          const payload = await res.json();
+          if (!res.ok || !payload.success) {
+            throw new Error(payload.error?.message || `HTTP ${res.status}`);
+          }
+
+          const report = payload.data || {};
+          const items = report.matched || report.deleted || report.candidates || [];
+          lastPreviewMatched = dryRun ? items.length : 0;
+
+          const corruptRuns = Array.isArray(report.corrupt_runs) ? report.corrupt_runs : [];
+          if (corruptRuns.length > 0) {
+            corruptNoticeEl.hidden = false;
+            corruptNoticeEl.textContent = `Detected ${corruptRuns.length} corrupt run director${corruptRuns.length === 1 ? "y" : "ies"}: ${corruptRuns.join(", ")}`;
+          }
+
+          pruneMetaEl.textContent = dryRun
+            ? `Dry run matched ${items.length} run(s).`
+            : `Deleted ${items.length} run(s).`;
+
+          pruneTbody.replaceChildren();
+          if (!items.length) {
+            const tr = document.createElement("tr");
+            const td = document.createElement("td");
+            td.colSpan = 4;
+            td.className = "verify-empty";
+            td.textContent = dryRun ? "No runs match these prune filters." : "Prune complete.";
+            tr.appendChild(td);
+            pruneTbody.appendChild(tr);
+          } else {
+            for (const item of items) {
+              const tr = document.createElement("tr");
+              const tdId = document.createElement("td");
+              const code = document.createElement("code");
+              code.textContent = item.run_id || item;
+              tdId.appendChild(code);
+
+              const tdSt = document.createElement("td");
+              tdSt.textContent = item.status || "—";
+              const tdDt = document.createElement("td");
+              tdDt.textContent = item.started_at || "—";
+              const tdRs = document.createElement("td");
+              tdRs.textContent = item.reason || "—";
+              tr.append(tdId, tdSt, tdDt, tdRs);
+              pruneTbody.appendChild(tr);
+            }
+          }
+
+          if (!dryRun) {
+            const remaining = await loadRecentRuns();
+            const nextRunId = verifyInput.value;
+            if (remaining.length && nextRunId) {
+              await selectAndVerifyRun(nextRunId, { updateUrl: true });
+            }
+          }
+          executePruneBtn.disabled = !(dryRun && lastPreviewMatched > 0);
+        } catch (err) {
+          pruneAlertEl.hidden = false;
+          pruneAlertEl.textContent = `Prune failed: ${err.message}`;
+        } finally {
+          dryRunBtn.disabled = false;
+        }
+      }
+
+      async function loadStartRunOptions() {
+        try {
+          const [devRes, grpRes, sesRes] = await Promise.all([
+            fetch("/api/devices").then((r) => r.json()),
+            fetch("/api/discovery/groups").then((r) => r.json()),
+            fetch("/api/browser/sessions").then((r) => r.json()),
+          ]);
+
+          const byLabel = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+
+          const devices = [...(devRes.data || [])].sort((a, b) =>
+            byLabel(a.name || a.device_id || "", b.name || b.device_id || "")
+          );
+          const groups = [...(grpRes.data || [])].sort((a, b) =>
+            byLabel(a.name || a.group_id || "", b.name || a.group_id || "")
+          );
+          const sessions = [...(sesRes.data || [])].sort((a, b) =>
+            byLabel(a.session_id || "", b.session_id || "")
+          );
+
+          runDeviceSelect.innerHTML = devices.length
+            ? devices
+                .map((d) => `<option value="${d.device_id}">${d.name || d.device_id} (${d.device_id})</option>`)
+                .join("")
+            : `<option value="">No devices found</option>`;
+
+          runGroupSelect.innerHTML = groups.length
+            ? groups
+                .map((g) => `<option value="${g.group_id}">${g.name || g.group_id} (${(g.targets || []).length} targets)</option>`)
+                .join("")
+            : `<option value="">No target groups</option>`;
+
+          runSessionSelect.innerHTML =
+            `<option value="">Auto session</option>` +
+            sessions
+              .map((s) => `<option value="${s.session_id}">${s.session_id} (${s.device_id || "active"})</option>`)
+              .join("");
+        } catch (err) {
+          startRunAlert.hidden = false;
+          startRunAlert.textContent = `Failed to load run options: ${err.message}`;
+        }
+      }
+
+      startRunBtn.addEventListener("click", async () => {
+        const device_id = runDeviceSelect.value;
+        const group_id = runGroupSelect.value;
+        const session_id = runSessionSelect.value || null;
+        const continue_on_error = Boolean(runContinueOnErrorCheckbox?.checked ?? true);
+        if (!device_id || !group_id) {
+          startRunAlert.hidden = false;
+          startRunAlert.textContent = "Select both a device and a target group first.";
+          return;
+        }
+
+        startRunAlert.hidden = true;
+        startRunBtn.disabled = true;
+        startRunBtn.textContent = "Running…";
+        startRunMeta.textContent = `Running capture on ${device_id} using group ${group_id}…`;
+        showRunProgressModal(device_id, group_id);
+        try {
+          const res = await fetch("/api/runs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              device_id,
+              group_id,
+              session_id,
+              continue_on_error,
+              capture_timeout_ms: 15000,
+            }),
+          });
+          const payload = await res.json();
+          if (!res.ok || !payload.success) {
+            throw new Error(payload.error?.message || `HTTP ${res.status}`);
+          }
+          const runId = payload.data.run_id;
+          hideRunProgressModal();
+          startRunMeta.textContent = `Completed run ${runId}. Verifying artifacts…`;
+          await loadRecentRuns({ preferredRunId: runId });
+          await selectAndVerifyRun(runId, { updateUrl: true });
+        } catch (err) {
+          const rawMsg = String(err.message || "");
+          const isAuthRequired = rawMsg.includes("AUTH_REQUIRED");
+          const friendlyMsg = isAuthRequired
+            ? `Login required for ${device_id}: authenticate a browser session before starting an audit run.`
+            : `Start run failed: ${rawMsg}`;
+          showRunProgressError(friendlyMsg, { isAuthRequired, deviceId: device_id });
+          renderAlertMessage(startRunAlert, friendlyMsg, isAuthRequired, device_id);
+          startRunMeta.textContent = "Select a device and saved target group to capture artifacts via POST /api/runs.";
+        } finally {
+          startRunBtn.disabled = false;
+          startRunBtn.textContent = "Start Run";
+        }
+      });
+
+      verifyInput.addEventListener("change", () => {
+        if (verifyInput.value) {
+          selectAndVerifyRun(verifyInput.value, { updateUrl: true });
+        } else {
+          clearVerificationPanel();
+        }
+      });
+
+      openPruneBtn.addEventListener("click", () => setPruneDrawerOpen(true));
+      closePruneBtn.addEventListener("click", () => setPruneDrawerOpen(false));
+      backdropEl.addEventListener("click", () => setPruneDrawerOpen(false));
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          if (!runProgressBackdrop.hidden && !runProgressCloseBtn.hidden) {
+            hideRunProgressModal();
+          } else if (!modalBackdrop.hidden) {
+            closeArtifactModal();
+          } else if (!drawerEl.hidden) {
+            setPruneDrawerOpen(false);
+          }
+        }
+      });
+
+      dryRunBtn.addEventListener("click", () => submitPrune(true));
+      executePruneBtn.addEventListener("click", async () => {
+        if (lastPreviewMatched === 0) return;
+        const confirmed = window.confirm(
+          `Permanently delete ${lastPreviewMatched} matched audit run directory(ies) under artifacts/runs/?`
+        );
+        if (!confirmed) return;
+        await submitPrune(false);
+      });
+
+      initRunVerificationPanel(document);
+      refreshBtn.addEventListener("click", () => loadRecentRuns());
+
+      selectAllCheckbox.addEventListener("change", () => {
+        if (selectAllCheckbox.checked) {
+          for (const run of currentRuns) selectedRunIds.add(run.run_id);
+        } else {
+          selectedRunIds.clear();
+        }
+        runsTbody.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+          cb.checked = selectAllCheckbox.checked;
+        });
+        syncBulkSelectionUI();
+      });
+
+      bulkClearBtn.addEventListener("click", () => {
+        selectedRunIds.clear();
+        runsTbody.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+          cb.checked = false;
+        });
+        syncBulkSelectionUI();
+      });
+
+      bulkVerifyBtn.addEventListener("click", () => {
+        const [firstRunId] = selectedRunIds;
+        if (firstRunId) {
+          selectAndVerifyRun(firstRunId, { updateUrl: true, scroll: true });
+        }
+      });
+
+      bulkPurgeBtn.addEventListener("click", async () => {
+        const ids = Array.from(selectedRunIds);
+        if (!ids.length) return;
+
+        const confirmed = window.confirm(
+          `Permanently delete ${ids.length} selected audit run(s) and their screenshots under artifacts/runs/?`
+        );
+        if (!confirmed) return;
+
+        runsAlertEl.hidden = true;
+        bulkPurgeBtn.disabled = true;
+        bulkPurgeBtn.textContent = "Purging…";
+        try {
+          const res = await fetch("/api/runs/prune", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ run_ids: ids, dry_run: false }),
+          });
+          const payload = await res.json();
+          if (!res.ok || !payload.success) {
+            throw new Error(payload.error?.message || `HTTP ${res.status}`);
+          }
+
+          selectedRunIds.clear();
+          const remaining = await loadRecentRuns();
+          const nextRunId = verifyInput.value;
+          if (remaining.length && nextRunId) {
+            await selectAndVerifyRun(nextRunId, { updateUrl: true });
+          }
+        } catch (err) {
+          runsAlertEl.hidden = false;
+          runsAlertEl.textContent = `Purge failed: ${err.message}`;
+        } finally {
+          syncBulkSelectionUI();
+        }
+      });
+
+      bulkPruneBtn.addEventListener("click", () => {
+        setPruneDrawerOpen(true);
+      });
+
+      await loadStartRunOptions();
+
+      const params = new URLSearchParams(window.location.search);
+      let initialRunId = params.get("run_id");
+      if (!initialRunId) {
+        try {
+          initialRunId = localStorage.getItem(LAST_RUN_STORAGE_KEY);
+        } catch {
+          initialRunId = null;
+        }
+      }
+
+      const runs = await loadRecentRuns({ preferredRunId: initialRunId });
+      const activeRunId = verifyInput.value;
+      if (runs.length && activeRunId) {
+        await selectAndVerifyRun(activeRunId, { updateUrl: false });
+      }
+    </script>
+  </body>
+</html>
